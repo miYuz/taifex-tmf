@@ -1,0 +1,62 @@
+name: TMF Pulse
+on:
+  workflow_dispatch:
+  schedule:
+    # Taipei 15:17, 17:23 and 21:43 on weekdays
+    - cron: '17 7 * * 1-5'
+    - cron: '23 9 * * 1-5'
+    - cron: '43 13 * * 1-5'
+  push:
+    branches: [main]
+    paths: ['template.html', 'update.py', 'data/tmf.csv', '.github/workflows/tmf.yml']
+concurrency:
+  group: tmf-pulse
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: github.event_name == 'push'
+        run: python update.py --build-only
+      - if: github.event_name != 'push'
+        run: python update.py
+      - name: Save validated data and HTML
+        id: save
+        run: |
+          git add data/tmf.csv docs/index.html
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Refresh TMF Pulse"
+            git push origin HEAD:main
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'schedule' || steps.save.outputs.changed == 'true'
+        with:
+          path: docs
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+  deploy:
+    needs: build
+    if: github.event_name != 'schedule' || needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
