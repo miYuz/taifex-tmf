@@ -2,8 +2,8 @@ name: TMF Pulse
 on:
   workflow_dispatch:
   schedule:
-    # Taipei 15:03, 16:43 and 20:37 on weekdays
-    - cron: '3 7 * * 1-5'
+    # Taipei 14:51, 16:43 and 20:37 on weekdays
+    - cron: '51 6 * * 1-5'
     - cron: '43 8 * * 1-5'
     - cron: '37 12 * * 1-5'
   push:
@@ -33,7 +33,7 @@ jobs:
         env:
           TZ: Asia/Taipei
         run: |
-          if [[ $(date +%H) < 15 ]]; then
+          if [[ $(date +%H%M) < 1451 ]]; then
             python update.py --end "$(date -d yesterday +%F)"
           else
             python update.py
